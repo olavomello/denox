@@ -43,3 +43,11 @@ Deno.test("defineConfig output is frozen", () => {
   assertEquals(Object.isFrozen(config), true);
   assertEquals(Object.isFrozen(config.app), true);
 });
+
+Deno.test("template ships payments.provider 'none' — a fresh project boots without third-party keys", async () => {
+  // A newly scaffolded project must run `deno task dev` with no Stripe
+  // account: the default provider is "none" (regression guard for the
+  // first-run experience).
+  const config = (await import("../../denox.config.ts")).default;
+  assertEquals(config.payments.provider, "none");
+});

@@ -627,9 +627,16 @@ async function commandNew(name: string, flags: Record<string, string>): Promise<
   await Deno.writeTextFile(configPath, config);
   const readme = `# ${pretty}\n\nBuilt with [DenoX](${TEMPLATE_REPO}).\n`;
   await Deno.writeTextFile(`${name}/README.md`, readme);
+
+  // Seed .env from the example so `deno task dev` boots with no extra step.
+  // Payments default to "none", so no third-party keys are needed to start.
+  try {
+    const example = await Deno.readTextFile(`${name}/.env.example`);
+    await Deno.writeTextFile(`${name}/.env`, example);
+  } catch { /* no example shipped — the dev task tolerates a missing .env */ }
+
   console.log(`\nDone! Next steps:\n`);
   console.log(`  cd ${name}`);
-  console.log(`  cp .env.example .env`);
   console.log(`  deno task dev`);
   console.log(`\nFirst signup becomes admin. Happy shipping!`);
   return 0;

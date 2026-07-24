@@ -308,7 +308,9 @@ export function createPaymentProvider(): PaymentProvider | null {
   const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "";
   if (secretKey === "" || webhookSecret === "") {
     throw new Error(
-      'payments.provider is "stripe" but STRIPE_SECRET_KEY/STRIPE_WEBHOOK_SECRET are not set',
+      'payments.provider is "stripe" but STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET are not set.\n' +
+        "  → copy .env.example to .env and fill in your Stripe keys, or\n" +
+        '  → set payments.provider to "none" in denox.config.ts to run without payments.',
     );
   }
   const apiBase = Deno.env.get("STRIPE_API_BASE");

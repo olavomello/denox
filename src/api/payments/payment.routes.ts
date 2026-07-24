@@ -6,7 +6,7 @@
  * demanded. Enabling stripe makes the keys fail-fast at boot.
  */
 
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { PaymentController } from "@/api/payments/payment.controller.ts";
 import { paymentProvider, paymentService } from "@/api/payments/payment.singletons.ts";
 import { requireAuth, requireRole } from "@/middleware/auth.ts";
@@ -19,7 +19,9 @@ import { NotImplementedException } from "@/shared/exceptions/app_exception.ts";
  */
 export function registerPaymentRoutes(app: Hono): void {
   if (paymentProvider === null || paymentService === null) {
-    const disabled = () => {
+    // Takes the context (arity 1) so it is a real route handler, not
+    // mistaken for middleware by arity-based route filters.
+    const disabled = (_c: Context) => {
       throw new NotImplementedException(
         'Payments are disabled (payments.provider is "none" in denox.config.ts)',
       );

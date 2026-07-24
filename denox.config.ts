@@ -31,7 +31,10 @@ export default defineConfig({
     jsonLd: true,
   },
   payments: {
-    provider: "stripe",
+    // "none" (default) disables payments so a fresh project boots with no
+    // third-party keys. Set to "stripe" and provide STRIPE_SECRET_KEY /
+    // STRIPE_WEBHOOK_SECRET (see .env.example) to enable checkout.
+    provider: "none",
     currency: "usd", // "brl" etc. (see https://stripe.com/docs/currencies)
     successPath: "/",
     cancelPath: "/",
