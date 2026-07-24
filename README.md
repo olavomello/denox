@@ -86,19 +86,36 @@ Verify: `deno --version`
 
 ## Quick Start
 
-```bash
-# with the CLI
-deno install -grA -n denox https://raw.githubusercontent.com/olavomello/denox/main/cli/main.ts
-denox new my-shop && cd my-shop
+The `denox` CLI is the recommended way to start — it scaffolds a project, seeds `.env`, and the app
+boots with no further setup (payments are off by default, so no third-party keys are needed).
 
-# or clone directly
+```bash
+# 1. install the CLI (once)
+deno install -grA -n denox https://raw.githubusercontent.com/olavomello/denox/main/cli/main.ts
+
+# 2. scaffold and run
+denox new my-shop
+cd my-shop
+deno task dev
+```
+
+That's it — open **http://localhost:8000** and try `/?name=Deno`, `/about`, `/products`, `/signup`,
+`/api/ping`. The first signup becomes admin.
+
+From here, `denox g feature <name>` generates a full MVC slice, and `denox upgrade` pulls later
+framework fixes into your project. See [docs/cli.md](docs/cli.md).
+
+<details>
+<summary>Prefer to clone the template directly?</summary>
+
+```bash
 git clone https://github.com/olavomello/denox.git
 cd denox
 cp .env.example .env
 deno task dev
 ```
 
-Open **http://localhost:8000** — try `/?name=Deno`, `/about`, `/products`, `/signup`, `/api/ping`.
+</details>
 
 > In development the server binds to `127.0.0.1` by default. Set `HOSTNAME=0.0.0.0`
 > (production/Docker) to listen on all interfaces.
