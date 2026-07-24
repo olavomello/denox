@@ -8,7 +8,8 @@ import { discoverMigrations } from "@/shared/migrate.ts";
 import { loadEnv } from "@/config/env.ts";
 
 Deno.test("discoverMigrations returns .sql files sorted by name", async () => {
-  const dir = await Deno.makeTempDir({ dir: "test" });
+  await Deno.mkdir("test/.tmp", { recursive: true });
+  const dir = await Deno.makeTempDir({ dir: "test/.tmp" });
   try {
     await Deno.writeTextFile(`${dir}/0002_second.sql`, "SELECT 2;");
     await Deno.writeTextFile(`${dir}/0001_first.sql`, "SELECT 1;");

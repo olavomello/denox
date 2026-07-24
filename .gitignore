@@ -7,3 +7,4 @@ node_modules/
 *.patch-e 
 # Generated API reference (deno task doc)
 docs/api/
+test/.tmp/

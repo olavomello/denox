@@ -13,8 +13,9 @@ const manifest: CoreManifest = {
 
 /** Builds a template + project pair in temp dirs; returns their roots. */
 async function fixture(): Promise<{ template: string; project: string }> {
-  const template = await Deno.makeTempDir();
-  const project = await Deno.makeTempDir();
+  await Deno.mkdir("test/.tmp", { recursive: true });
+  const template = await Deno.makeTempDir({ dir: "test/.tmp" });
+  const project = await Deno.makeTempDir({ dir: "test/.tmp" });
 
   // Template (the new framework version).
   await Deno.mkdir(`${template}/src/shared`, { recursive: true });
