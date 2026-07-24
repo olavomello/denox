@@ -66,6 +66,28 @@ error out, and `--dry-run` is the guard rail (the CLI never prompts).
 Afterwards, run `deno task insomnia` — the collection still carries the removed endpoints until it
 is regenerated.
 
+## `denox upgrade`
+
+```bash
+denox upgrade                 # pull framework core fixes into this project
+denox upgrade --interactive   # confirm before overwriting each core file
+denox upgrade --dry-run       # list what would change, touch nothing
+denox upgrade --ref=v1.2.0    # upgrade to a specific tag (default: latest)
+```
+
+Pulls later framework fixes and improvements into a project's **core** files without touching your
+own code. It fetches the template, reads the template's `.denox-core.json` — the list of paths the
+framework owns — and, for each core file that differs, overwrites it (or, with `--interactive`, asks
+first). Anything **not** in the manifest is yours and is never touched: the generated slices from
+`denox g feature`, your config, your `.env`.
+
+Core and user code share `src/api/` (the built-in slices are core; your generated ones are not),
+which is why ownership is an explicit manifest rather than a folder rule.
+
+**The guard:** `upgrade` refuses to run on a dirty git tree unless `--force` — overwriting on top of
+uncommitted work loses it. Commit or stash first; then every change is reviewable in `git diff`
+before you commit. Start with `--dry-run` to see the plan.
+
 ## `denox generate page <route>`
 
 ```bash

@@ -530,6 +530,69 @@ async function writeFiles(files: Record<string, string>): Promise<void> {
 }
 
 /** `denox new <name>` implementation. */
+/** The core manifest shape: paths the framework owns. */
+export interface CoreManifest {
+  version: string;
+  core: readonly string[];
+}
+
+/**
+ * Parses and validates a `.denox-core.json` payload.
+ *
+ * @param raw File contents.
+ * @returns The manifest.
+ * @throws When the shape is invalid.
+ */
+export function parseCoreManifest(raw: string): CoreManifest {
+  const data = JSON.parse(raw) as CoreManifest;
+  if (typeof data.version !== "string" || !Array.isArray(data.core)) {
+    throw new Error(".denox-core.json is malformed (need { version, core[] })");
+  }
+  return { version: data.version, core: data.core };
+}
+
+/**
+ * Decides whether a repo-relative path is framework-owned (core), given a
+ * manifest. A manifest entry ending in "/" matches a whole subtree.
+ *
+ * @param path Repo-relative path (forward slashes).
+ * @param manifest The core manifest.
+ * @returns Whether the path is core (safe to overwrite on upgrade).
+ */
+export function isCorePath(path: string, manifest: CoreManifest): boolean {
+  const norm = path.replace(/\\/g, "/");
+  return manifest.core.some((entry) =>
+    entry.endsWith("/") ? norm.startsWith(entry) : norm === entry
+  );
+}
+
+/** One planned upgrade action. */
+export interface UpgradeChange {
+  path: string;
+  kind: "update" | "add";
+}
+
+/**
+ * Compares template vs project for the manifest's core paths and returns
+ * the files that differ (to overwrite) or are missing (to add). User files
+ * — anything outside the manifest — are never inspected.
+ *
+ * @param entries [path, templateContent, projectContent|null] triples for
+ *                every core file discovered in the template.
+ * @returns The changes to apply, sorted by path.
+ */
+export function planUpgrade(
+  entries: readonly [string, string, string | null][],
+): UpgradeChange[] {
+  const changes: UpgradeChange[] = [];
+  for (const [path, template, project] of entries) {
+    if (project === null) changes.push({ path, kind: "add" });
+    else if (template !== project) changes.push({ path, kind: "update" });
+  }
+  changes.sort((a, b) => a.path.localeCompare(b.path));
+  return changes;
+}
+
 async function commandNew(name: string, flags: Record<string, string>): Promise<number> {
   try {
     deriveNames(name); // validates
@@ -667,6 +730,173 @@ async function commandRemoveFeature(
   return 0;
 }
 
+/**
+ * Walks a directory tree yielding repo-relative file paths (forward
+ * slashes), skipping .git.
+ */
+async function* walkFiles(root: string, base = ""): AsyncGenerator<string> {
+  for await (const entry of Deno.readDir(`${root}/${base}` || root)) {
+    if (entry.name === ".git") continue;
+    const rel = base ? `${base}/${entry.name}` : entry.name;
+    if (entry.isDirectory) {
+      yield* walkFiles(root, rel);
+    } else if (entry.isFile) {
+      yield rel;
+    }
+  }
+}
+
+/** @returns Whether the git working tree at cwd is clean. */
+async function gitClean(cwd: string): Promise<boolean> {
+  const result = await new Deno.Command("git", {
+    args: ["status", "--porcelain"],
+    cwd,
+  }).output();
+  if (!result.success) return true; // not a git repo — nothing to guard
+  return new TextDecoder().decode(result.stdout).trim() === "";
+}
+
+/** Options controlling how an upgrade is applied. */
+export interface ApplyUpgradeOptions {
+  dryRun?: boolean;
+  /** Called per change; return false to skip it (used by --interactive). */
+  confirm?: (change: UpgradeChange) => boolean;
+}
+
+/** Result of applying an upgrade. */
+export interface ApplyUpgradeResult {
+  changes: UpgradeChange[];
+  updated: number;
+  skipped: number;
+}
+
+/**
+ * Applies core changes from a template dir onto a project dir, touching
+ * only manifest paths. User files are never read for overwrite. Pure of
+ * network/git — the command layer handles cloning.
+ *
+ * @param templateDir Root of the fetched template.
+ * @param projectDir Root of the project to upgrade.
+ * @param manifest The template's core manifest.
+ * @param options Dry-run / confirm hooks.
+ * @returns The plan and counts.
+ */
+export async function applyUpgrade(
+  templateDir: string,
+  projectDir: string,
+  manifest: CoreManifest,
+  options: ApplyUpgradeOptions = {},
+): Promise<ApplyUpgradeResult> {
+  const entries: [string, string, string | null][] = [];
+  for await (const rel of walkFiles(templateDir)) {
+    if (!isCorePath(rel, manifest)) continue;
+    const templateContent = await Deno.readTextFile(`${templateDir}/${rel}`);
+    let projectContent: string | null = null;
+    try {
+      projectContent = await Deno.readTextFile(`${projectDir}/${rel}`);
+    } catch { /* missing → add */ }
+    entries.push([rel, templateContent, projectContent]);
+  }
+  const changes = planUpgrade(entries);
+  let updated = 0;
+  let skipped = 0;
+  for (const change of changes) {
+    if (options.dryRun) continue;
+    if (options.confirm && !options.confirm(change)) {
+      skipped += 1;
+      continue;
+    }
+    const content = entries.find((e) => e[0] === change.path)![1];
+    const dest = `${projectDir}/${change.path}`;
+    await Deno.mkdir(dest.replace(/\/[^/]+$/, ""), { recursive: true });
+    await Deno.writeTextFile(dest, content);
+    updated += 1;
+  }
+  return { changes, updated, skipped };
+}
+
+/** `denox upgrade` implementation. */
+async function commandUpgrade(flags: Record<string, string>): Promise<number> {
+  const cwd = ".";
+  const projectManifestPath = `${cwd}/.denox-core.json`;
+  try {
+    await Deno.stat(projectManifestPath);
+  } catch {
+    console.error(
+      "No .denox-core.json here — run this from a DenoX project root " +
+        "(projects created before this feature can add the manifest by hand).",
+    );
+    return 1;
+  }
+
+  const force = flags.force === "true";
+  const dryRun = flags["dry-run"] === "true";
+  const interactive = flags.interactive === "true";
+
+  // Primary guard: never overwrite on top of uncommitted work.
+  if (!dryRun && !force && !(await gitClean(cwd))) {
+    console.error(
+      "Working tree has uncommitted changes. Commit or stash first, or pass " +
+        "--force (every change stays reviewable in `git diff` before you commit).",
+    );
+    return 1;
+  }
+
+  // Fetch the template at the target ref into a temp dir.
+  const ref = flags.ref;
+  const template = flags.url ?? TEMPLATE_REPO;
+  const tmp = await Deno.makeTempDir({ prefix: "denox-upgrade-" });
+  try {
+    const cloneArgs = ref !== undefined
+      ? ["clone", "--depth", "1", "--branch", ref, template, tmp]
+      : ["clone", "--depth", "1", template, tmp];
+    const clone = await new Deno.Command("git", { args: cloneArgs }).output();
+    if (!clone.success) {
+      console.error("git clone of the template failed — is the ref reachable?");
+      return 1;
+    }
+
+    // The template's manifest is the source of truth for what core is.
+    const manifest = parseCoreManifest(await Deno.readTextFile(`${tmp}/.denox-core.json`));
+
+    const result = await applyUpgrade(tmp, cwd, manifest, {
+      dryRun,
+      confirm: interactive
+        ? (change) => (prompt(`  ${change.kind} ${change.path}? (y/N)`) ?? "").toLowerCase() === "y"
+        : undefined,
+    });
+    if (result.changes.length === 0) {
+      console.log(`Already up to date with ${manifest.version}.`);
+      return 0;
+    }
+    for (const change of result.changes) {
+      if (dryRun) console.log(`  would ${change.kind} ${change.path}`);
+    }
+    const { updated, skipped } = result;
+    const changes = result.changes;
+    if (!dryRun) {
+      for (const change of changes) {
+        console.log(`  ${change.kind === "add" ? "added" : "updated"} ${change.path}`);
+      }
+      // Record the new core version in the project manifest.
+      const projectManifest = parseCoreManifest(await Deno.readTextFile(projectManifestPath));
+      await Deno.writeTextFile(
+        projectManifestPath,
+        JSON.stringify({ ...projectManifest, version: manifest.version }, null, 2) + "\n",
+      );
+      console.log(
+        `\n${updated} updated, ${
+          changes.length - updated - skipped
+        } unchanged, ${skipped} skipped.`,
+      );
+      console.log("Review with `git diff` before committing.");
+    }
+    return 0;
+  } finally {
+    await Deno.remove(tmp, { recursive: true }).catch(() => {});
+  }
+}
+
 /** `denox generate page <route>` implementation. */
 async function commandGeneratePage(route: string): Promise<number> {
   let file: { path: string; content: string };
@@ -690,6 +920,7 @@ USAGE
   denox generate feature <name>     (alias: g feature)
   denox generate page <route>       (alias: g page)
   denox remove feature <name>       (alias: rm feature) [--dry-run]
+  denox upgrade                     [--interactive] [--dry-run] [--ref=<tag>]
   denox version
   denox help
 
@@ -698,6 +929,8 @@ EXAMPLES
   denox g feature reviews
   denox g page docs/faq
   denox rm feature reviews --dry-run
+  denox upgrade --dry-run
+  denox upgrade --interactive
 `;
 
 /** Entry point. */
@@ -726,6 +959,9 @@ export async function main(argv: readonly string[]): Promise<number> {
       }
       console.error("Usage: denox remove feature <name> [--dry-run]");
       return 1;
+    }
+    case "upgrade": {
+      return await commandUpgrade({ ...cli.flags });
     }
     case "version": {
       let version = CLI_VERSION;

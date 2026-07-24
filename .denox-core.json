@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "core": [
+    "src/shared/",
+    "src/middleware/",
+    "src/config/",
+    "src/app.ts",
+    "src/main.ts",
+    "src/api/main.ts",
+    "src/api/auth/",
+    "src/api/payments/",
+    "src/api/users/",
+    "src/api/products/",
+    "src/api/contact/",
+    "src/api/health/",
+    "cli/",
+    "scripts/",
+    "migrations/"
+  ]
+}

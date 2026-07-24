@@ -3,6 +3,17 @@
 All notable changes to DenoX are documented in this file. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **`denox upgrade`** — pulls framework core fixes into an existing project without touching user
+  code. A `.denox-core.json` manifest enumerates the paths the framework owns (core and generated
+  slices share `src/api/`, so ownership is an explicit list, not a folder rule); the command
+  overwrites differing core files (`--interactive` confirms each, `--dry-run` previews) and refuses
+  a dirty git tree without `--force`, so every change stays reviewable in `git diff`. `--ref`
+  targets a specific version.
+
 ## [1.0.0] - 2026-07-15
 
 Production-ready by default. This release adds the relational persistence tier — Postgres with

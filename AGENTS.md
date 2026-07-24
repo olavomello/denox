@@ -183,6 +183,11 @@ database access, business rules, file operations, error response construction (t
 
 **Services** — business rules only. Never: HTTP, HTML, routing, `Context`.
 
+**Core manifest** — `.denox-core.json` lists the paths the framework owns (what `denox upgrade` may
+overwrite in a user's project). Adding a new core module means adding its path here **in the same
+patch** — otherwise `denox upgrade` won't propagate it. This is a release-rite item, like updating
+this file.
+
 **Repositories** — persistence only, always behind an interface. Three drivers implement each one
 (memory, Deno KV, Postgres), selected by `STORAGE_DRIVER`; adding a driver is new repository
 classes + one branch per composition root, never a change to services. See docs/postgres.md.

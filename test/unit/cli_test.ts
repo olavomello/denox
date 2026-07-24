@@ -5,11 +5,15 @@
 import { assertEquals, assertStringIncludes, assertThrows } from "@std/assert";
 import {
   BUILTIN_FEATURES,
+  type CoreManifest,
   deriveNames,
   featureFiles,
   insertWiring,
+  isCorePath,
   pageFile,
   parseCli,
+  parseCoreManifest,
+  planUpgrade,
   removeWiring,
 } from "../../cli/main.ts";
 
@@ -103,4 +107,38 @@ Deno.test("built-in slices are listed as unremovable", () => {
   assertEquals(BUILTIN_FEATURES.includes("payments"), true);
   assertEquals(BUILTIN_FEATURES.includes("auth"), true);
   assertEquals((BUILTIN_FEATURES as readonly string[]).includes("reviews"), false);
+});
+
+Deno.test("parseCoreManifest validates shape", () => {
+  const m = parseCoreManifest('{"version":"1.0.0","core":["src/shared/"]}');
+  assertEquals(m.version, "1.0.0");
+  assertEquals(m.core, ["src/shared/"]);
+  assertThrows(() => parseCoreManifest('{"version":"1.0.0"}'), Error);
+  assertThrows(() => parseCoreManifest("not json"), Error);
+});
+
+Deno.test("isCorePath: subtree entries match trees, exact entries match files", () => {
+  const manifest: CoreManifest = {
+    version: "1.0.0",
+    core: ["src/shared/", "src/api/auth/", "src/main.ts"],
+  };
+  assertEquals(isCorePath("src/shared/logger.ts", manifest), true);
+  assertEquals(isCorePath("src/api/auth/auth.routes.ts", manifest), true);
+  assertEquals(isCorePath("src/main.ts", manifest), true);
+  // The generated slice shares src/api/ but is NOT core.
+  assertEquals(isCorePath("src/api/reviews/reviews.routes.ts", manifest), false);
+  assertEquals(isCorePath("src/config/site.ts", manifest), false);
+  assertEquals(isCorePath("src\\shared\\logger.ts", manifest), true);
+});
+
+Deno.test("planUpgrade: differing -> update, missing -> add, identical -> skip", () => {
+  const changes = planUpgrade([
+    ["src/main.ts", "new", "old"],
+    ["src/shared/a.ts", "same", "same"],
+    ["src/shared/b.ts", "brand new", null],
+  ]);
+  assertEquals(changes, [
+    { path: "src/main.ts", kind: "update" },
+    { path: "src/shared/b.ts", kind: "add" },
+  ]);
 });
