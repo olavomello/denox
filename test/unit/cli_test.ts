@@ -10,11 +10,14 @@ import {
   featureFiles,
   insertWiring,
   isCorePath,
+  isTaskShortcut,
   pageFile,
   parseCli,
   parseCoreManifest,
   planUpgrade,
   removeWiring,
+  TASK_SHORTCUTS,
+  taskExists,
 } from "../../cli/main.ts";
 
 Deno.test("deriveNames derives spellings and rejects bad input", () => {
@@ -141,4 +144,24 @@ Deno.test("planUpgrade: differing -> update, missing -> add, identical -> skip",
     { path: "src/main.ts", kind: "update" },
     { path: "src/shared/b.ts", kind: "add" },
   ]);
+});
+
+Deno.test("isTaskShortcut recognizes only the curated list", () => {
+  assertEquals(isTaskShortcut("dev"), true);
+  assertEquals(isTaskShortcut("test"), true);
+  assertEquals(isTaskShortcut("migrate"), true);
+  assertEquals(isTaskShortcut("migrate:status"), true);
+  // Not shortcuts (deno task X is already clear for these).
+  assertEquals(isTaskShortcut("fmt"), false);
+  assertEquals(isTaskShortcut("new"), false);
+  assertEquals(TASK_SHORTCUTS.length, 4);
+});
+
+Deno.test("taskExists reads the deno.json tasks map", () => {
+  const json = '{"tasks":{"dev":"deno run x","test":"deno test"}}';
+  assertEquals(taskExists(json, "dev"), true);
+  assertEquals(taskExists(json, "test"), true);
+  assertEquals(taskExists(json, "migrate"), false);
+  assertEquals(taskExists({ tasks: { dev: "x" } }, "dev"), true);
+  assertEquals(taskExists({}, "dev"), false);
 });

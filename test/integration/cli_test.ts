@@ -135,3 +135,30 @@ Deno.test("remove feature: built-in and unknown slices are refused (FR-2/FR-3)",
   assertEquals(await Deno.readTextFile("src/api/main.ts"), before); // nothing touched
   assertEquals((await Deno.stat("src/api/payments")).isDirectory, true);
 });
+
+Deno.test("task shortcut outside a project returns 1 without spawning (FR-3)", async () => {
+  const dir = await Deno.makeTempDir({ dir: "test/.tmp" });
+  const original = Deno.cwd();
+  try {
+    Deno.chdir(dir); // no deno.json here
+    assertEquals(await main(["test"]), 1);
+    assertEquals(await main(["dev"]), 1);
+  } finally {
+    Deno.chdir(original);
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
+  }
+});
+
+Deno.test("task shortcut with a missing task returns 1 (FR-4)", async () => {
+  const dir = await Deno.makeTempDir({ dir: "test/.tmp" });
+  const original = Deno.cwd();
+  try {
+    // A project whose deno.json lacks the target task.
+    await Deno.writeTextFile(`${dir}/deno.json`, '{"tasks":{"dev":"deno run x"}}');
+    Deno.chdir(dir);
+    assertEquals(await main(["migrate"]), 1); // task not defined
+  } finally {
+    Deno.chdir(original);
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
+  }
+});

@@ -122,6 +122,9 @@ deno task dev
 
 ## Tasks
 
+> The `denox` CLI proxies the everyday ones: `denox dev`, `denox test` (args pass through),
+> `denox migrate`, `denox migrate:status`.
+
 | Task                  | Description                                       |
 | --------------------- | ------------------------------------------------- |
 | `deno task dev`       | Regenerate routes + start with `--watch`          |

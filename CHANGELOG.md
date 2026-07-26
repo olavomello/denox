@@ -7,6 +7,11 @@ All notable changes to DenoX are documented in this file. Format based on
 
 ### Added
 
+- **CLI task shortcuts** — `denox dev`, `denox test`, `denox migrate` and `denox migrate:status`
+  proxy the matching `deno task` from inside a project (args pass through, e.g.
+  `denox test --filter payments`). A curated set, guarded: the command must run from a project root
+  and the task must exist, else it exits without spawning.
+
 - **`denox upgrade`** — pulls framework core fixes into an existing project without touching user
   code. A `.denox-core.json` manifest enumerates the paths the framework owns (core and generated
   slices share `src/api/`, so ownership is an explicit list, not a folder rule); the command

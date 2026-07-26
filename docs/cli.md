@@ -66,6 +66,23 @@ error out, and `--dry-run` is the guard rail (the CLI never prompts).
 Afterwards, run `deno task insomnia` — the collection still carries the removed endpoints until it
 is regenerated.
 
+## Task shortcuts
+
+For the tasks you run daily, the CLI proxies `deno task` from inside a project:
+
+```bash
+denox dev                     # deno task dev
+denox test                    # deno task test
+denox test --filter payments  # args pass through verbatim
+denox migrate                 # deno task migrate
+denox migrate:status          # deno task migrate:status
+```
+
+These are a curated set (not every task) so `--help` stays meaningful; for anything else, use
+`deno task <name>` directly. Two guards apply: the command must run from a project root (a
+`deno.json` present), and the task must be defined there — otherwise it errors and exits without
+spawning.
+
 ## `denox upgrade`
 
 ```bash

@@ -928,6 +928,9 @@ USAGE
   denox generate page <route>       (alias: g page)
   denox remove feature <name>       (alias: rm feature) [--dry-run]
   denox upgrade                     [--interactive] [--dry-run] [--ref=<tag>]
+  denox dev                         run deno task dev
+  denox test [args...]              run deno task test (args passed through)
+  denox migrate | migrate:status    run the migration tasks
   denox version
   denox help
 
@@ -937,13 +940,79 @@ EXAMPLES
   denox g page docs/faq
   denox rm feature reviews --dry-run
   denox upgrade --dry-run
-  denox upgrade --interactive
+  denox dev
+  denox test --filter payments
 `;
 
 /** Entry point. */
+/** Task shortcuts the CLI exposes (curated — not every deno task). */
+export const TASK_SHORTCUTS = ["dev", "test", "migrate", "migrate:status"] as const;
+
+/**
+ * @param name A candidate command.
+ * @returns Whether it is a known task shortcut.
+ */
+export function isTaskShortcut(name: string): boolean {
+  return (TASK_SHORTCUTS as readonly string[]).includes(name);
+}
+
+/**
+ * Checks a task exists in a deno.json payload.
+ *
+ * @param denoJson Parsed deno.json (or its raw text).
+ * @param task Task name.
+ * @returns Whether the task is defined.
+ */
+export function taskExists(
+  denoJson: string | { tasks?: Record<string, unknown> },
+  task: string,
+): boolean {
+  const config = typeof denoJson === "string"
+    ? JSON.parse(denoJson) as { tasks?: Record<string, unknown> }
+    : denoJson;
+  return config.tasks !== undefined && Object.prototype.hasOwnProperty.call(config.tasks, task);
+}
+
+/**
+ * Runs a task shortcut: verifies we're in a project and the task exists,
+ * then shells out to `deno task <name> [args...]`, inheriting stdio and
+ * returning the child's exit code.
+ *
+ * @param task The task name (a known shortcut).
+ * @param passthrough Trailing argv forwarded verbatim to `deno task`.
+ * @returns The process exit code.
+ */
+async function commandTask(task: string, passthrough: readonly string[]): Promise<number> {
+  let denoJson: string;
+  try {
+    denoJson = await Deno.readTextFile("deno.json");
+  } catch {
+    console.error(`"denox ${task}" must run from a DenoX project root (no deno.json here).`);
+    return 1;
+  }
+  if (!taskExists(denoJson, task)) {
+    console.error(`Task "${task}" is not defined in this project's deno.json.`);
+    return 1;
+  }
+  const result = await new Deno.Command("deno", {
+    args: ["task", task, ...passthrough],
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
+  }).output();
+  return result.code;
+}
+
 export async function main(argv: readonly string[]): Promise<number> {
   const cli = parseCli(argv);
   const command = cli.command === "g" ? "generate" : cli.command === "rm" ? "remove" : cli.command;
+
+  // Task shortcuts forward everything after the command name verbatim to
+  // `deno task`, so flags like `--filter` reach the task unparsed.
+  if (isTaskShortcut(command)) {
+    return await commandTask(command, argv.slice(1));
+  }
+
   switch (command) {
     case "new": {
       if (cli.args[0] === undefined) {
