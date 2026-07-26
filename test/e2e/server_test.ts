@@ -5,6 +5,7 @@
 
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { app } from "@/app.ts";
+import { site } from "@/config/site.ts";
 
 /** Boots the app on an ephemeral port and runs the callback against it. */
 async function withServer(run: (baseUrl: string) => Promise<void>): Promise<void> {
@@ -26,7 +27,7 @@ Deno.test("e2e: API and pages respond over a real socket", async () => {
 
     const home = await fetch(`${baseUrl}/`);
     assertEquals(home.status, 200);
-    assertStringIncludes(await home.text(), "DenoX");
+    assertStringIncludes(await home.text(), site.app.name);
 
     const created = await fetch(`${baseUrl}/api/auth/signup`, {
       method: "POST",

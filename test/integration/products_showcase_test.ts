@@ -6,6 +6,7 @@
 
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { app } from "@/app.ts";
+import { site } from "@/config/site.ts";
 import { adminCookie } from "../helpers/auth.ts";
 
 const ADMIN = await adminCookie();
@@ -49,8 +50,8 @@ Deno.test("product view renders the entity with dynamic SEO metadata", async () 
   const res = await app.request(`http://localhost/products/${id}`);
   assertEquals(res.status, 200);
   const html = await res.text();
-  assertStringIncludes(html, "<title>View Mug — DenoX</title>");
-  assertStringIncludes(html, 'property="og:title" content="View Mug — DenoX"');
+  assertStringIncludes(html, `<title>View Mug — ${site.app.name}</title>`);
+  assertStringIncludes(html, `property="og:title" content="View Mug — ${site.app.name}"`);
   assertStringIncludes(html, "Hot deploys only.");
   assertStringIncludes(html, 'class="layout-product"');
   assertStringIncludes(html, "← All products");
