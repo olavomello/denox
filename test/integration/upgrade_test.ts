@@ -5,6 +5,7 @@
 
 import { assertEquals } from "@std/assert";
 import { applyUpgrade, type CoreManifest } from "../../cli/main.ts";
+import { makeTmpDir } from "../helpers/tmp.ts";
 
 const manifest: CoreManifest = {
   version: "1.1.0",
@@ -13,9 +14,8 @@ const manifest: CoreManifest = {
 
 /** Builds a template + project pair in temp dirs; returns their roots. */
 async function fixture(): Promise<{ template: string; project: string }> {
-  await Deno.mkdir("test/.tmp", { recursive: true });
-  const template = await Deno.makeTempDir({ dir: "test/.tmp" });
-  const project = await Deno.makeTempDir({ dir: "test/.tmp" });
+  const template = await makeTmpDir();
+  const project = await makeTmpDir();
 
   // Template (the new framework version).
   await Deno.mkdir(`${template}/src/shared`, { recursive: true });

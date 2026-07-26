@@ -6,10 +6,10 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import { discoverMigrations } from "@/shared/migrate.ts";
 import { loadEnv } from "@/config/env.ts";
+import { makeTmpDir } from "../helpers/tmp.ts";
 
 Deno.test("discoverMigrations returns .sql files sorted by name", async () => {
-  await Deno.mkdir("test/.tmp", { recursive: true });
-  const dir = await Deno.makeTempDir({ dir: "test/.tmp" });
+  const dir = await makeTmpDir();
   try {
     await Deno.writeTextFile(`${dir}/0002_second.sql`, "SELECT 2;");
     await Deno.writeTextFile(`${dir}/0001_first.sql`, "SELECT 1;");

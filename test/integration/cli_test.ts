@@ -6,6 +6,7 @@
 
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { deriveNames, featureFiles, insertWiring, main } from "../../cli/main.ts";
+import { makeTmpDir } from "../helpers/tmp.ts";
 
 const TEMP = "clitemps";
 
@@ -137,7 +138,7 @@ Deno.test("remove feature: built-in and unknown slices are refused (FR-2/FR-3)",
 });
 
 Deno.test("task shortcut outside a project returns 1 without spawning (FR-3)", async () => {
-  const dir = await Deno.makeTempDir({ dir: "test/.tmp" });
+  const dir = await makeTmpDir();
   const original = Deno.cwd();
   try {
     Deno.chdir(dir); // no deno.json here
@@ -150,7 +151,7 @@ Deno.test("task shortcut outside a project returns 1 without spawning (FR-3)", a
 });
 
 Deno.test("task shortcut with a missing task returns 1 (FR-4)", async () => {
-  const dir = await Deno.makeTempDir({ dir: "test/.tmp" });
+  const dir = await makeTmpDir();
   const original = Deno.cwd();
   try {
     // A project whose deno.json lacks the target task.
